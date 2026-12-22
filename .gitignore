@@ -1,5 +1,9 @@
 *.log
 .DS_Store
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/README.md
 .env
 .env.backup
 .env.production
