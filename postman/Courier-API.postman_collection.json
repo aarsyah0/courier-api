@@ -1,0 +1,58 @@
+{
+  "info": {
+    "name": "Courier API - Hiring Test",
+    "description": "Percobaan CRUD, validasi, pencarian multi-kata, filter level, pagination, dan sorting sesuai brief.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "courierId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - List default (name ASC + pagination)",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers?per_page=2&page=1" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200 dan response paginated', () => { pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body).to.have.property('data'); pm.expect(body).to.have.property('current_page'); pm.expect(body.data.length).to.be.at.most(2); });", "pm.test('Urutan nama ascending', () => { const names = pm.response.json().data.map(c => c.name); pm.expect(names).to.eql([...names].sort((a,b) => a.localeCompare(b))); });"] } }]
+    },
+    {
+      "name": "02 - Search semua kata + level 2 atau 3",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers?search=budi+agung&level=2,3" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200, semua hasil cocok dengan term dan level', () => { pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body.data.length).to.be.above(0); body.data.forEach(c => { pm.expect(c.name.toLowerCase()).to.include('budi'); pm.expect(c.name.toLowerCase()).to.include('agung'); pm.expect([2,3]).to.include(c.level); }); });"] } }]
+    },
+    {
+      "name": "03 - Sort tanggal daftar terbaru dahulu",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers?sort=registered_at" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200 dan created_at menurun', () => { pm.response.to.have.status(200); const dates = pm.response.json().data.map(c => new Date(c.created_at).getTime()); pm.expect(dates).to.eql([...dates].sort((a,b) => b-a)); });"] } }]
+    },
+    {
+      "name": "04 - Create valid (simpan ID otomatis)",
+      "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Courier {{$timestamp}}\",\n  \"phone\": \"081234567890\",\n  \"email\": \"postman.{{$timestamp}}@example.test\",\n  \"level\": 3,\n  \"is_active\": true\n}" }, "url": "{{baseUrl}}/api/couriers" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 201 dan data tersimpan', () => { pm.response.to.have.status(201); const body = pm.response.json(); pm.expect(body).to.have.property('id'); pm.expect(body.level).to.eql(3); pm.collectionVariables.set('courierId', body.id); });"] } }]
+    },
+    {
+      "name": "05 - Show courier yang baru dibuat",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers/{{courierId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200 dan ID sesuai', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('courierId'))); });"] } }]
+    },
+    {
+      "name": "06 - Update courier",
+      "request": { "method": "PUT", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Courier Updated {{$timestamp}}\",\n  \"level\": 5\n}" }, "url": "{{baseUrl}}/api/couriers/{{courierId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 200 dan perubahan tersimpan', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().level).to.eql(5); });"] } }]
+    },
+    {
+      "name": "07 - Validasi gagal (level di luar 1-5)",
+      "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Level Tidak Valid\",\n  \"level\": 6\n}" }, "url": "{{baseUrl}}/api/couriers" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 422 dengan error level', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().errors).to.have.property('level'); });"] } }]
+    },
+    {
+      "name": "08 - Delete courier",
+      "request": { "method": "DELETE", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers/{{courierId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 204 berhasil dihapus', () => pm.response.to.have.status(204));"] } }]
+    },
+    {
+      "name": "09 - Pastikan courier sudah hilang",
+      "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/api/couriers/{{courierId}}" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('HTTP 404 setelah delete', () => pm.response.to.have.status(404));"] } }]
+    }
+  ]
+}
